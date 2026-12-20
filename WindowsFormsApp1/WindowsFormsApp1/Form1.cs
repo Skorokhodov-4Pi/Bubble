@@ -1,5 +1,4 @@
-﻿
-using System;
+﻿using System;
 using System.IO;
 using System.Linq;
 using System.Windows.Forms;
@@ -8,13 +7,28 @@ namespace WindowsFormsApp1
 {
     public partial class Form1 : Form
     {
+        // Теоретическое наибольшее число сравнений сортировки Шелла
+        // с шагами N/2, N/4, ..., 1.
+        // Для шага g: N = q*g + r, сравнений не больше g*q*(q-1)/2 + q*r
+        static long ShellWorstCompares(int n)
+        {
+            long total = 0;
+            for (int g = n / 2; g > 0; g /= 2)
+            {
+                long q = n / g;
+                long r = n % g;
+                total += g * q * (q - 1) / 2 + q * r;
+            }
+            return total;
+        }
+
         public Form1()
         {
             InitializeComponent();
 
             Text = "Сортировка чисел";
             Width = 600;
-            Height = 450;
+            Height = 500;
 
             Label label1 = new Label();
             label1.Text = "Исходные числа:";
@@ -42,12 +56,14 @@ namespace WindowsFormsApp1
             textBox2.Multiline = true;
             textBox2.ReadOnly = true;
             textBox2.ScrollBars = ScrollBars.Vertical;
-            textBox2.SetBounds(10, 195, 550, 180);
+            textBox2.SetBounds(10, 195, 550, 240);
             Controls.Add(textBox2);
+
             Button button2 = new Button();
             button2.Text = "Выполнить сортировку";
             button2.SetBounds(180, 125, 200, 30);
             Controls.Add(button2);
+
             button1.Click += (s, e) =>
             {
                 OpenFileDialog open = new OpenFileDialog();
@@ -94,8 +110,9 @@ namespace WindowsFormsApp1
                         return;
                     }
 
-                    // Сортировка Шелла по возрастанию
+                    // Сортировка Шелла по возрастанию (со счётчиком сравнений)
                     int[] b = (int[])a.Clone();
+                    long shellCompare = 0;   
 
                     for (int gap = b.Length / 2; gap > 0; gap /= 2)
                     {
@@ -104,38 +121,61 @@ namespace WindowsFormsApp1
                             int temp = b[i];
                             int j = i;
 
-                            while (j >= gap && b[j - gap] > temp)
+                            while (j >= gap)
                             {
-                                b[j] = b[j - gap];
-                                j -= gap;
+                                shellCompare++;           
+                                if (b[j - gap] > temp)
+                                {
+                                    b[j] = b[j - gap];
+                                    j -= gap;
+                                }
+                                else
+                                    break;
                             }
 
                             b[j] = temp;
                         }
                     }
 
-                    // Сортировка выбором по убыванию
+                    long shellWorst = ShellWorstCompares(b.Length);
+
+                    // Сортировка выбором по убыванию (со счётчиками C и M)
                     int[] c = (int[])a.Clone();
+                    long compareCount = 0;   // C - количество сравнений
+                    long swapCount = 0;      // M - количество перестановок
 
                     for (int i = 0; i < c.Length - 1; i++)
                     {
                         int max = i;
 
                         for (int j = i + 1; j < c.Length; j++)
+                        {
+                            compareCount++;
                             if (c[j] > c[max])
                                 max = j;
+                        }
 
                         int temp = c[i];
                         c[i] = c[max];
                         c[max] = temp;
+                        swapCount++;
                     }
+
+                    double cn = (double)compareCount / c.Length;   // C/N
+                    double mn = (double)swapCount / c.Length;      // M/N
 
                     textBox2.Text =
                         "После отбора:\r\n" + string.Join(" ", a) +
                         "\r\n\r\nПо возрастанию (Шелла):\r\n" +
                         string.Join(" ", b) +
                         "\r\n\r\nПо убыванию (выбором):\r\n" +
-                        string.Join(" ", c);
+                        string.Join(" ", c) +
+                        "\r\n\r\nСортировка Шелла (N = " + b.Length + "):" +
+                        "\r\nСравнений на этих данных: " + shellCompare +
+                        "\r\nНаибольшее возможное (худший случай): " + shellWorst +
+                        "\r\n\r\nСортировка выбором (N = " + c.Length + "):" +
+                        "\r\nC = " + compareCount + ",  C/N = " + cn.ToString("F2") +
+                        "\r\nM = " + swapCount + ",  M/N = " + mn.ToString("F2");
                 }
                 catch
                 {
